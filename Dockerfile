@@ -1,62 +1,63 @@
-FROM nvidia/cuda:11.8.0-devel-ubuntu22.04
+FROM pytorch/pytorch:2.7.0-cuda12.8-cudnn9-devel
 
-ENV LC_ALL="en_US.UTF-8" \
-    LANG="en_US.UTF-8" \
-    LANGUAGE="en_US.UTF-8" \
-    MMCV_WITH_OPS=1 \
-    FORCE_CUDA="1" \
-    OPENCV_IO_ENABLE_OPENEXR=1 \
-    CMAKE_VERSION=3.25.2 \
-    CMAKE_POLICY_VERSION_MINIMUM=3.5 \
-    DISPLAY=:99
+RUN groupadd -r developer && \
+    useradd -r -g developer -m -u 1000 developer
+
+# 2. Убедиться, что рабочая директория принадлежит новому пользователю
+# Это важно, чтобы избежать ошибок прав доступа
+RUN chown -R developer:developer .
 
 RUN apt-get update \
-    && DEBIAN_FRONTEND=noninteractive apt-get install -y locales apt-utils \
-    && sed -i -e 's/# en_US.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' /etc/locale.gen \
-    && dpkg-reconfigure --frontend=noninteractive locales \
-    && update-locale LANG=en_US.UTF-8 \
     && apt-get install -y --no-install-recommends \
-    python-is-python3 \
-    curl \ 
-    wget \
-    python3-pip     \
-    libgl1-mesa-glx \
-    libsm6          \
-    libxext6        \
-    libxrender-dev  \
-    libglib2.0-0    \
-    git             \
-    python3-dev     \
-    python3-wheel
+        build-essential \
+        python3-pip     \
+        libgl1-mesa-glx \
+        libsm6          \
+        libxext6        \
+        libxrender-dev  \
+        libglib2.0-0    \
+        git             \
+        python3-dev     \
+        python3-wheel
 
-# COPY requirements/basic_requirements.txt ./
+USER developer
+RUN pip3 install --upgrade pip wheel \
+    && pip config set global.index-url https://pypi.org/simple \
+    && pip install --no-cache-dir \
+        albumentations \
+        gradio==5.6.0 \
+        numpy==1.23.* \
+        onnx \
+        onnxsim \
+        opencv-python==4.9.0.80 \
+        supervision==0.19.0 \
+        setuptools \
+        timm==0.6.13 \
+        transformers==4.33.0 \
+        tokenizers
 
-ENV PYTHONPATH="/yoloworld"
 
-WORKDIR /root
+COPY ./third_party/mmcv /mmcv
+COPY ./patches/mmcv_version.patch /mmcv
+USER root
+# git apply mmcv_version.patch &&
+RUN cd /mmcv &&  MMCV_WITH_OPS=1 \
+    FORCE_CUDA=1 \
+    TORCH_CUDA_ARCH_LIST="8.0 8.6 8.9+PTX" \
+    pip install -v --no-build-isolation . \
+    && cd -
 
-RUN curl -SsL https://github.com/boxboat/fixuid/releases/download/v0.6.0/fixuid-0.6.0-linux-amd64.tar.gz | tar -C /usr/local/bin -xzf - && \
-    chown root:root /usr/local/bin/fixuid && \
-    chmod 4755 /usr/local/bin/fixuid && \
-    mkdir -p /etc/fixuid && \
-    printf "user: user\ngroup: user\n" > /etc/fixuid/config.yml
+USER developer
+RUN pip install mmdet==3.3.0
+RUN pip install mmengine==0.10.6
+
+USER root
+COPY ./third_party/mmyolo /mmyolo
+COPY ./patches/mmyolo_version.patch /mmyolo
+# RUN cd /mmyolo && git apply mmyolo_version.patch && cd -
+RUN cd /mmyolo && pip install --no-build-isolation -e . && cd -
 
 COPY . /yoloworld
 WORKDIR /yoloworld
 
-RUN pip install --upgrade pip \
-    && pip install -r /yoloworld/requirements/basic_requirements.txt
-
-RUN addgroup user \
-    && useradd user -s /bin/bash -g user -md /home/user
-
-RUN pip install -e /yoloworld/third_party/mmyolo \
-    && pip install -e .[dev]
-
-USER user:user
-WORKDIR /home/user
-
-ENTRYPOINT [ "fixuid"]
-
-CMD ["/bin/bash"]
-
+RUN pip install -e .[demo]
