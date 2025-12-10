@@ -36,10 +36,12 @@ RUN pip3 install --upgrade pip wheel \
         transformers==4.33.0 \
         tokenizers
 
-COPY ./third_party/mmcv /mmcv
 
+COPY ./third_party/mmcv /mmcv
+COPY ./patches/mmcv_version.patch /mmcv
 USER root
-RUN cd /mmcv && MMCV_WITH_OPS=1 \
+# git apply mmcv_version.patch &&
+RUN cd /mmcv &&  MMCV_WITH_OPS=1 \
     FORCE_CUDA=1 \
     TORCH_CUDA_ARCH_LIST="8.0 8.6 8.9+PTX" \
     pip install -v --no-build-isolation . \
@@ -51,6 +53,8 @@ RUN pip install mmengine==0.10.6
 
 USER root
 COPY ./third_party/mmyolo /mmyolo
+COPY ./patches/mmyolo_version.patch /mmyolo
+# RUN cd /mmyolo && git apply mmyolo_version.patch && cd -
 RUN cd /mmyolo && pip install --no-build-isolation -e . && cd -
 
 COPY . /yoloworld
