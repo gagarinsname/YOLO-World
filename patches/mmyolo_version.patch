@@ -1,0 +1,13 @@
+diff --git a/mmyolo/__init__.py b/mmyolo/__init__.py
+index 13ce4e8..c15d4a2 100644
+--- a/mmyolo/__init__.py
++++ b/mmyolo/__init__.py
+@@ -7,7 +7,7 @@ from mmengine.utils import digit_version
+ from .version import __version__, version_info
+ 
+ mmcv_minimum_version = '2.0.0rc4'
+-mmcv_maximum_version = '2.1.0'
++mmcv_maximum_version = '2.2.0'
+ mmcv_version = digit_version(mmcv.__version__)
+ 
+ mmengine_minimum_version = '0.7.1'
